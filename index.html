@@ -1,0 +1,469 @@
+<!-- ... existing code ... -->
+    .tt-code { font-size: 0.69rem; font-weight: 800; color: var(--navy); }
+    .tt-subject { font-weight: 700; color: var(--navy-dark); font-size: 0.78rem; line-height: 1.2; margin-top: 1px; }
+    .tt-teacher { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+    /* Assembly & Break Timeline Styling */
+    th.th-assembly { background: #b45309; color: #fff; }
+    th.th-break { background: #0f766e; color: #fff; }
+    td.td-assembly {
+      background: #fffbeb !important;
+      border: 1px dashed #d97706;
+      text-align: center;
+      vertical-align: middle;
+      min-width: 82px;
+      padding: 6px 4px;
+    }
+    td.td-break {
+      background: #f0fdfa !important;
+      border: 1px dashed #0d9488;
+      text-align: center;
+      vertical-align: middle;
+      min-width: 82px;
+      padding: 6px 4px;
+    }
+    .timeline-pill {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+    .timeline-pill.assembly { background: #fef3c7; color: #92400e; }
+    .timeline-pill.break { background: #ccfbf1; color: #115e59; }
+    .timeline-time { font-size: 0.66rem; color: var(--muted); margin-top: 3px; white-space: nowrap; }
+    .bell-row-assembly { background: #fffbeb !important; border-left: 4px solid #d97706 !important; }
+    .bell-row-break { background: #f0fdfa !important; border-left: 4px solid #0d9488 !important; }
+    .bell-row-period { background: #ffffff !important; border-left: 4px solid var(--navy) !important; }
+
+    .badge {
+<!-- ... existing code ... -->
+    var STORAGE_KEY = 'nest_sgtm_v16';
+    var DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+<!-- ... existing code ... -->
+        settings: {
+          schoolName: 'NEST (Navodaya Foundation School) - Smart School Timetable Management',
+          tagline: 'Boarding & Day-Boarding Home',
+          address: 'Wangkhei, Imphal East Manipur',
+          phone: '7005917124',
+          startTime: '09:00',
+          endTime: '12:40',
+          hasAssembly: true,
+          assemblyDuration: 15,
+          periodDuration: 30,
+          recessAfter: 3,
+          recessDuration: 15,
+          periodsPerDay: 6,
+          halfDaySaturday: true,
+          saturdayPeriods: 4,
+          classes: DEFAULT_CLASSES.slice(),
+          cloudSyncUrl: ''
+        },
+<!-- ... existing code ... -->
+          settings: {
+            schoolName: state.settings.schoolName,
+            tagline: state.settings.tagline,
+            address: state.settings.address,
+            phone: state.settings.phone,
+            startTime: state.settings.startTime,
+            endTime: state.settings.endTime,
+            hasAssembly: state.settings.hasAssembly,
+            assemblyDuration: state.settings.assemblyDuration,
+            periodDuration: state.settings.periodDuration,
+            recessAfter: state.settings.recessAfter,
+            recessDuration: state.settings.recessDuration,
+            periodsPerDay: state.settings.periodsPerDay,
+            halfDaySaturday: state.settings.halfDaySaturday,
+            saturdayPeriods: state.settings.saturdayPeriods,
+            classes: state.settings.classes
+          },
+<!-- ... existing code ... -->
+    function getBellSchedule(count) {
+      var parts = (state.settings.startTime || '09:00').split(':');
+      var cursor = (Number(parts[0]) || 9) * 60 + (Number(parts[1]) || 0);
+      var hasAsm = (state.settings.hasAssembly !== false);
+      var asmDur = hasAsm ? (Number(state.settings.assemblyDuration) || 0) : 0;
+      var dur = Number(state.settings.periodDuration) || 30;
+      var rAfter = Number(state.settings.recessAfter) || 3;
+      var rDur = Number(state.settings.recessDuration) || 15;
+
+      if (hasAsm && asmDur > 0) {
+        cursor += asmDur;
+      }
+
+      var slots = [];
+      for (var i = 0; i < count; i++) {
+        var start = cursor;
+        var end = cursor + dur;
+        slots.push({ index: i, label: 'P' + (i + 1), start: formatMinutes(start), end: formatMinutes(end) });
+        cursor = end;
+        if (i + 1 === rAfter && i + 1 < count && rDur > 0) cursor += rDur;
+      }
+      return slots;
+    }
+
+    function getFullTimeline(count) {
+      var parts = (state.settings.startTime || '09:00').split(':');
+      var cursor = (Number(parts[0]) || 9) * 60 + (Number(parts[1]) || 0);
+      var hasAsm = (state.settings.hasAssembly !== false);
+      var asmDur = hasAsm ? (Number(state.settings.assemblyDuration) || 0) : 0;
+      var dur = Number(state.settings.periodDuration) || 30;
+      var rAfter = Number(state.settings.recessAfter) || 3;
+      var rDur = Number(state.settings.recessDuration) || 15;
+      var timeline = [];
+
+      if (hasAsm && asmDur > 0) {
+        timeline.push({
+          type: 'assembly',
+          label: 'ASSEMBLY',
+          duration: asmDur,
+          start: formatMinutes(cursor),
+          end: formatMinutes(cursor + asmDur)
+        });
+        cursor += asmDur;
+      }
+
+      for (var i = 0; i < count; i++) {
+        var start = cursor;
+        var end = cursor + dur;
+        timeline.push({
+          type: 'period',
+          index: i,
+          label: 'P' + (i + 1),
+          duration: dur,
+          start: formatMinutes(start),
+          end: formatMinutes(end)
+        });
+        cursor = end;
+        if (i + 1 === rAfter && i + 1 < count && rDur > 0) {
+          timeline.push({
+            type: 'break',
+            label: 'BREAK',
+            duration: rDur,
+            start: formatMinutes(cursor),
+            end: formatMinutes(cursor + rDur)
+          });
+          cursor += rDur;
+        }
+      }
+      return timeline;
+    }
+
+    function getSchoolEndPreview(count) {
+      var tl = getFullTimeline(count);
+      if (!tl.length) return '';
+      return tl[tl.length - 1].end;
+    }
+
+    function autoFitPeriodDuration() {
+      var sVal = (document.getElementById('cfg-start') ? document.getElementById('cfg-start').value : state.settings.startTime) || '09:00';
+      var eVal = (document.getElementById('cfg-end') ? document.getElementById('cfg-end').value : state.settings.endTime) || '12:40';
+      var sp = sVal.split(':');
+      var ep = eVal.split(':');
+      var sMin = (Number(sp[0]) || 0) * 60 + (Number(sp[1]) || 0);
+      var eMin = (Number(ep[0]) || 0) * 60 + (Number(ep[1]) || 0);
+      var total = eMin - sMin;
+      if (total <= 0) {
+        showToast('School End Time must be later than Start Time.');
+        return;
+      }
+      var hasAsm = document.getElementById('cfg-has-asm') ? (document.getElementById('cfg-has-asm').value === 'yes') : (state.settings.hasAssembly !== false);
+      var asmDur = hasAsm ? (Number(document.getElementById('cfg-asm-dur') ? document.getElementById('cfg-asm-dur').value : state.settings.assemblyDuration) || 0) : 0;
+      var rDur = Number(document.getElementById('cfg-rdur') ? document.getElementById('cfg-rdur').value : state.settings.recessDuration) || 0;
+      var ppd = Number(document.getElementById('cfg-ppd') ? document.getElementById('cfg-ppd').value : state.settings.periodsPerDay) || 6;
+      var teachMin = total - asmDur - rDur;
+      if (teachMin <= ppd) {
+        showToast('Not enough minutes left after Assembly & Break.');
+        return;
+      }
+      var fitted = Math.floor(teachMin / ppd);
+      var durInput = document.getElementById('cfg-dur');
+      if (durInput) durInput.value = fitted;
+      showToast('Auto-fitted period duration to ' + fitted + ' min/period. Click Save Settings to apply.');
+    }
+
+    function findSubject(id) {
+<!-- ... existing code ... -->
+      var lines = [];
+      lines.push('*' + state.settings.schoolName + '*');
+      lines.push('Daily Timetable Reminder');
+      lines.push('Date: ' + date + ' (' + displayDay + ')');
+      lines.push('Hours: ' + (state.settings.startTime || '09:00') + ' - ' + getSchoolEndPreview(getPeriodsForDay(displayDay)) +
+        ((state.settings.hasAssembly !== false && Number(state.settings.assemblyDuration) > 0) ? ' | Assembly: ' + state.settings.assemblyDuration + 'm' : '') +
+        (Number(state.settings.recessDuration) > 0 ? ' | Break: ' + state.settings.recessDuration + 'm after P' + (state.settings.recessAfter || 3) : ''));
+      lines.push('Teacher: ' + t.name);
+      lines.push('Status: ' + att);
+      lines.push('---------------------------');
+<!-- ... existing code ... -->
+    function renderDashboard() {
+      var today = todayISO();
+      var dayName = dayNameFromISO(today);
+      var isSunday = dayName === 'Sunday';
+      var displayDay = isSunday ? 'Monday' : dayName;
+      var timeline = getFullTimeline(getPeriodsForDay(displayDay));
+      var absentTeachers = state.teachers.filter(function(t) { return getAttendanceStatus(today, t.id) !== 'Present'; });
+      var todayExams = state.exams.filter(function(e) { return e.date === today; });
+
+      var html = '<div class="stats-grid">' +
+        '<div class="stat-box"><div class="stat-label">Classes Active</div><div class="stat-value">' + state.settings.classes.length + '</div></div>' +
+        '<div class="stat-box gold"><div class="stat-label">Total Teachers</div><div class="stat-value">' + state.teachers.length + '</div></div>' +
+        '<div class="stat-box ' + (absentTeachers.length ? 'danger' : 'success') + '"><div class="stat-label">Absent Today</div><div class="stat-value">' + absentTeachers.length + '</div></div>' +
+        '<div class="stat-box gold"><div class="stat-label">Exams / Tests Today</div><div class="stat-value">' + todayExams.length + '</div></div>' +
+      '</div>';
+
+      if (absentTeachers.length) {
+        html += '<div class="alert alert-danger"><div><strong>Absent Today (' + today + '):</strong> ' +
+          absentTeachers.map(function(t) { return escHtml(t.name) + ' (' + getAttendanceStatus(today, t.id) + ')'; }).join(', ') +
+          '</div><button class="btn btn-sm btn-danger" onclick="subDate=\'' + today + '\'; switchTab(\'substitution\');">Manage Substitution</button></div>';
+      } else {
+        html += '<div class="alert alert-success"><div><strong>All teachers are marked Present today (' + today + ').</strong></div><button class="btn btn-sm btn-outline" onclick="switchTab(\'attendance\')">View Attendance</button></div>';
+      }
+
+      html += '<div class="card"><div class="card-header">' +
+        '<div class="card-title">Live Timetable - ' + (isSunday ? 'Sunday (Monday Preview)' : dayName) + ' (' + today + ')</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<button class="btn btn-sm btn-outline" onclick="openSharePortalModal()">Share Read-Only Portal</button>' +
+          '<button class="btn btn-sm btn-wa" onclick="openWhatsAppHub()">WhatsApp Reminders</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="table-wrap"><table><thead><tr><th>Class</th>' +
+      timeline.map(function(item) {
+        if (item.type === 'assembly') return '<th class="th-assembly">ASM<br/><span style="font-weight:400;font-size:0.68rem;">' + item.start + '</span></th>';
+        if (item.type === 'break') return '<th class="th-break">BREAK<br/><span style="font-weight:400;font-size:0.68rem;">' + item.start + '</span></th>';
+        return '<th>' + item.label + '<br/><span style="font-weight:400;font-size:0.7rem;color:#dbeafe;">' + item.start + '</span></th>';
+      }).join('') +
+      '</tr></thead><tbody>' +
+      state.settings.classes.map(function(cls) {
+        var row = (state.timetable[displayDay] && state.timetable[displayDay][cls]) ? state.timetable[displayDay][cls] : [];
+        return '<tr><td style="font-weight:700;color:var(--navy);white-space:nowrap;">' + escHtml(cls) + '</td>' +
+          timeline.map(function(item) {
+            if (item.type === 'assembly') {
+              return '<td class="td-assembly"><span class="timeline-pill assembly">Assembly</span><div class="timeline-time">' + item.duration + 'm</div></td>';
+            }
+            if (item.type === 'break') {
+              return '<td class="td-break"><span class="timeline-pill break">Break</span><div class="timeline-time">' + item.duration + 'm</div></td>';
+            }
+            var cell = row[item.index];
+            var subj = cell ? findSubject(cell.subjectId) : null;
+            var teacher = cell ? findTeacher(cell.teacherId) : null;
+            var exam = getExamAt(today, cls, item.index);
+            var subId = getSubAt(today, cls, item.index);
+            var subT = subId ? findTeacher(subId) : null;
+            var att = teacher ? getAttendanceStatus(today, teacher.id) : 'Present';
+            var clsStyle = subj ? subj.category : '';
+            if (exam) clsStyle += ' exam';
+            else if (subT || att !== 'Present') clsStyle += ' sub';
+
+            return '<td><div class="tt-cell ' + clsStyle + '" onclick="openCellDetail(\'' + displayDay + '\',\'' + today + '\',\'' + escAttr(cls) + '\',' + item.index + ')">' +
+              (subj ? '<div class="tt-code">' + escHtml(subj.code) + '</div><div class="tt-subject">' + escHtml(subj.name) + '</div>' : '<div class="tt-subject">Free</div>') +
+              '<div class="tt-teacher">' + (subT ? 'Sub: ' + escHtml(subT.name) : (teacher ? escHtml(teacher.name) : '-')) + '</div>' +
+              (exam ? '<span class="badge badge-gold" style="margin-top:3px;">EXAM</span>' : '') +
+              ((!subT && att !== 'Present') ? '<span class="badge badge-danger" style="margin-top:3px;">ABSENT</span>' : '') +
+            '</div></td>';
+          }).join('') +
+        '</tr>';
+      }).join('') +
+      '</tbody></table></div></div>';
+      return html;
+    }
+
+    function renderTimetable() {
+      var controls = '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+        '<button class="btn btn-sm ' + (ttViewMode === 'class' ? 'btn-navy' : 'btn-outline') + '" onclick="ttViewMode=\'class\';render();">Class View</button>' +
+        '<button class="btn btn-sm ' + (ttViewMode === 'teacher' ? 'btn-navy' : 'btn-outline') + '" onclick="ttViewMode=\'teacher\';render();">Teacher View</button>' +
+        '<button class="btn btn-sm ' + (ttViewMode === 'master' ? 'btn-navy' : 'btn-outline') + '" onclick="ttViewMode=\'master\';render();">Master Day View</button>' +
+      '</div>';
+
+      var body = '';
+      var maxP = Number(state.settings.periodsPerDay) || 6;
+      if (ttViewMode === 'class') {
+        var clsOpts = state.settings.classes.map(function(c) { return '<option value="' + escHtml(c) + '" ' + (ttSelectedClass === c ? 'selected' : '') + '>' + escHtml(c) + '</option>'; }).join('');
+        var tlC = getFullTimeline(maxP);
+        body = '<div style="margin-bottom:12px;"><label style="font-size:0.84rem;font-weight:600;margin-right:8px;">Class:</label><select onchange="ttSelectedClass=this.value;render();" style="padding:6px 10px;border-radius:6px;border:1px solid var(--border);">' + clsOpts + '</select></div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Day</th>' + tlC.map(function(item) {
+            if (item.type === 'assembly') return '<th class="th-assembly">ASM (' + item.start + ')</th>';
+            if (item.type === 'break') return '<th class="th-break">BREAK (' + item.start + ')</th>';
+            return '<th>' + item.label + ' (' + item.start + ')</th>';
+          }).join('') + '</tr></thead><tbody>' +
+          DAYS.map(function(day) {
+            var pCount = getPeriodsForDay(day);
+            var row = (state.timetable[day] && state.timetable[day][ttSelectedClass]) ? state.timetable[day][ttSelectedClass] : [];
+            return '<tr><td style="font-weight:700;">' + day + (pCount < maxP ? ' <span class="badge badge-gold">Half-Day</span>' : '') + '</td>' +
+              tlC.map(function(item) {
+                if (item.type === 'assembly') return '<td class="td-assembly"><span class="timeline-pill assembly">Assembly</span><div class="timeline-time">' + item.duration + 'm</div></td>';
+                if (item.type === 'break') return '<td class="td-break"><span class="timeline-pill break">Break</span><div class="timeline-time">' + item.duration + 'm</div></td>';
+                if (item.index >= pCount) return '<td style="color:#94a3b8;text-align:center;">-</td>';
+                var cell = row[item.index];
+                var subj = cell ? findSubject(cell.subjectId) : null;
+                var t = cell ? findTeacher(cell.teacherId) : null;
+                return '<td><div class="tt-cell ' + (subj ? subj.category : '') + '" onclick="openEditSlotModal(\'' + day + '\',\'' + escAttr(ttSelectedClass) + '\',' + item.index + ')">' +
+                  (subj ? '<div class="tt-code">' + escHtml(subj.code) + '</div><div class="tt-subject">' + escHtml(subj.name) + '</div>' : '<div class="tt-subject">Free</div>') +
+                  '<div class="tt-teacher">' + (t ? escHtml(t.name) : 'Tap to assign') + '</div></div></td>';
+              }).join('') + '</tr>';
+          }).join('') + '</tbody></table></div>';
+      } else if (ttViewMode === 'teacher') {
+        var tOpts = state.teachers.map(function(t) { return '<option value="' + t.id + '" ' + (ttSelectedTeacher === t.id ? 'selected' : '') + '>' + escHtml(t.name) + '</option>'; }).join('');
+        var tlT = getFullTimeline(maxP);
+        body = '<div style="margin-bottom:12px;"><label style="font-size:0.84rem;font-weight:600;margin-right:8px;">Teacher:</label><select onchange="ttSelectedTeacher=this.value;render();" style="padding:6px 10px;border-radius:6px;border:1px solid var(--border);">' + tOpts + '</select></div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Day</th>' + tlT.map(function(item) {
+            if (item.type === 'assembly') return '<th class="th-assembly">ASM (' + item.start + ')</th>';
+            if (item.type === 'break') return '<th class="th-break">BREAK (' + item.start + ')</th>';
+            return '<th>' + item.label + ' (' + item.start + ')</th>';
+          }).join('') + '</tr></thead><tbody>' +
+          DAYS.map(function(day) {
+            var pCount = getPeriodsForDay(day);
+            return '<tr><td style="font-weight:700;">' + day + '</td>' +
+              tlT.map(function(item) {
+                if (item.type === 'assembly') return '<td class="td-assembly"><span class="timeline-pill assembly">Assembly</span><div class="timeline-time">' + item.duration + 'm</div></td>';
+                if (item.type === 'break') return '<td class="td-break"><span class="timeline-pill break">Break</span><div class="timeline-time">' + item.duration + 'm</div></td>';
+                if (item.index >= pCount) return '<td style="color:#94a3b8;text-align:center;">-</td>';
+                var found = null;
+                state.settings.classes.forEach(function(c) {
+                  var cell = state.timetable[day] && state.timetable[day][c] ? state.timetable[day][c][item.index] : null;
+                  if (cell && cell.teacherId === ttSelectedTeacher) found = { cls: c, subj: findSubject(cell.subjectId) };
+                });
+                return '<td>' + (found ? '<div class="tt-cell core"><div class="tt-code">' + escHtml(found.cls) + '</div><div class="tt-subject">' + (found.subj ? escHtml(found.subj.code + ' - ' + found.subj.name) : '') + '</div></div>' : '<span style="color:#94a3b8;font-size:0.78rem;">Free</span>') + '</td>';
+              }).join('') + '</tr>';
+          }).join('') + '</tbody></table></div>';
+      } else {
+        var dayOpts = DAYS.map(function(d) { return '<option value="' + d + '" ' + (ttSelectedDay === d ? 'selected' : '') + '>' + d + '</option>'; }).join('');
+        var tlD = getFullTimeline(getPeriodsForDay(ttSelectedDay));
+        body = '<div style="margin-bottom:12px;"><label style="font-size:0.84rem;font-weight:600;margin-right:8px;">Day:</label><select onchange="ttSelectedDay=this.value;render();" style="padding:6px 10px;border-radius:6px;border:1px solid var(--border);">' + dayOpts + '</select></div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Class</th>' + tlD.map(function(item) {
+            if (item.type === 'assembly') return '<th class="th-assembly">ASM (' + item.start + ')</th>';
+            if (item.type === 'break') return '<th class="th-break">BREAK (' + item.start + ')</th>';
+            return '<th>' + item.label + ' (' + item.start + ')</th>';
+          }).join('') + '</tr></thead><tbody>' +
+          state.settings.classes.map(function(cls) {
+            var row = state.timetable[ttSelectedDay] && state.timetable[ttSelectedDay][cls] ? state.timetable[ttSelectedDay][cls] : [];
+            return '<tr><td style="font-weight:700;white-space:nowrap;">' + escHtml(cls) + '</td>' +
+              tlD.map(function(item) {
+                if (item.type === 'assembly') return '<td class="td-assembly"><span class="timeline-pill assembly">Assembly</span><div class="timeline-time">' + item.duration + 'm</div></td>';
+                if (item.type === 'break') return '<td class="td-break"><span class="timeline-pill break">Break</span><div class="timeline-time">' + item.duration + 'm</div></td>';
+                var cell = row[item.index];
+                var subj = cell ? findSubject(cell.subjectId) : null;
+                var t = cell ? findTeacher(cell.teacherId) : null;
+                return '<td><div class="tt-cell ' + (subj ? subj.category : '') + '" onclick="openEditSlotModal(\'' + ttSelectedDay + '\',\'' + escAttr(cls) + '\',' + item.index + ')">' +
+                  (subj ? '<div class="tt-code">' + escHtml(subj.code) + '</div><div class="tt-subject">' + escHtml(subj.name) + '</div>' : '<div class="tt-subject">Free</div>') +
+                  '<div class="tt-teacher">' + (t ? escHtml(t.name) : '-') + '</div></div></td>';
+              }).join('') + '</tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+
+      return '<div class="card"><div class="card-header"><div class="card-title">Master Timetable (Tap any cell to edit)</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' + controls +
+          '<button class="btn btn-sm btn-wa" onclick="shareTimetableWhatsApp(\'daily\', ttSelectedClass, todayISO())">Share Daily</button>' +
+          '<button class="btn btn-sm btn-navy" onclick="shareTimetableWhatsApp(\'monthly\', ttSelectedClass, todayISO().slice(0,7))">Share Monthly</button>' +
+        '</div></div>' + body + '</div>';
+    }
+<!-- ... existing code ... -->
+      if (portalMode === 'daily') {
+        var dName = dayNameFromISO(portalDate);
+        if (dName === 'Sunday') {
+          scheduleHtml = '<div class="card"><div class="alert alert-warning" style="margin-bottom:0;">Sunday - No regular classes scheduled.</div></div>';
+        } else {
+          var timelineP = getFullTimeline(getPeriodsForDay(dName));
+          var row = (state.timetable[dName] && state.timetable[dName][portalClass]) ? state.timetable[dName][portalClass] : [];
+          scheduleHtml = '<div class="card"><div class="card-header"><div class="card-title">' + escHtml(portalClass) + ' - ' + dName + ' (' + portalDate + ')</div><span class="badge badge-navy">Read-Only</span></div>' +
+            '<div class="table-wrap"><table><thead><tr><th>Slot</th><th>Time</th><th>Subject / Activity</th><th>Teacher</th><th>Exam / Status</th></tr></thead><tbody>' +
+            timelineP.map(function(item) {
+              if (item.type === 'assembly') {
+                return '<tr class="bell-row-assembly"><td><span class="timeline-pill assembly">Assembly</span></td><td>' + item.start + ' - ' + item.end + '</td><td colspan="3"><strong>Morning Assembly</strong> (' + item.duration + ' mins)</td></tr>';
+              }
+              if (item.type === 'break') {
+                return '<tr class="bell-row-break"><td><span class="timeline-pill break">Break</span></td><td>' + item.start + ' - ' + item.end + '</td><td colspan="3"><strong>Break / Recess Time</strong> (' + item.duration + ' mins)</td></tr>';
+              }
+              var cell = row[item.index];
+              var subj = cell ? findSubject(cell.subjectId) : null;
+              var t = cell ? findTeacher(cell.teacherId) : null;
+              var subId = getSubAt(portalDate, portalClass, item.index);
+              var subT = subId ? findTeacher(subId) : null;
+              var att = t ? getAttendanceStatus(portalDate, t.id) : 'Present';
+              var exam = getExamAt(portalDate, portalClass, item.index);
+              var statusHtml = exam ? ('<span class="badge badge-gold">EXAM: ' + escHtml(exam.title) + '</span>' + (exam.note ? '<div style="font-size:0.74rem;color:var(--muted);">' + escHtml(exam.note) + '</div>' : '')) : '';
+              if (subT) statusHtml += ' <span class="badge badge-success">Sub: ' + escHtml(subT.name) + '</span>';
+              else if (t && att !== 'Present') statusHtml += ' <span class="badge badge-danger">ABSENT</span>';
+              if (!statusHtml) statusHtml = '-';
+
+              return '<tr><td><strong>' + item.label + '</strong></td><td>' + item.start + ' - ' + item.end + '</td>' +
+                '<td>' + (subj ? '<strong>' + escHtml(subj.code) + '</strong> - ' + escHtml(subj.name) : 'Free') + '</td>' +
+                '<td>' + (subT ? escHtml(subT.name) + ' (Sub)' : (t ? escHtml(t.name) : '-')) + '</td>' +
+                '<td>' + statusHtml + '</td></tr>';
+            }).join('') + '</tbody></table></div></div>';
+        }
+      } else {
+<!-- ... existing code ... -->
+    function renderSetup() {
+      var st = state.settings;
+      var tl = getFullTimeline(st.periodsPerDay);
+      var endPreview = getSchoolEndPreview(st.periodsPerDay);
+      return '<div class="card"><div class="card-header"><div class="card-title">School Profile, Hours, Assembly &amp; Break Setup</div>' +
+        '<span class="badge badge-gold" style="font-size:0.74rem;padding:5px 10px;">Calculated School End: ' + endPreview + '</span></div>' +
+        '<div class="form-grid">' +
+          '<div class="form-group"><label>School Name</label><input type="text" id="cfg-name" value="' + escHtml(st.schoolName) + '"/></div>' +
+          '<div class="form-group"><label>Tagline</label><input type="text" id="cfg-tag" value="' + escHtml(st.tagline) + '"/></div>' +
+          '<div class="form-group"><label>Address</label><input type="text" id="cfg-addr" value="' + escHtml(st.address) + '"/></div>' +
+          '<div class="form-group"><label>Phone</label><input type="text" id="cfg-phone" value="' + escHtml(st.phone) + '"/></div>' +
+          '<div class="form-group"><label>School Start Time</label><input type="time" id="cfg-start" value="' + escHtml(st.startTime || '09:00') + '"/></div>' +
+          '<div class="form-group"><label>School End Time (Target)</label><input type="time" id="cfg-end" value="' + escHtml(st.endTime || '12:40') + '"/></div>' +
+          '<div class="form-group"><label>Morning Assembly?</label><select id="cfg-has-asm"><option value="yes" ' + (st.hasAssembly !== false ? 'selected' : '') + '>Yes (Before P1)</option><option value="no" ' + (st.hasAssembly === false ? 'selected' : '') + '>No</option></select></div>' +
+          '<div class="form-group"><label>Assembly Duration (min)</label><input type="number" id="cfg-asm-dur" min="0" max="60" value="' + (st.assemblyDuration !== undefined ? st.assemblyDuration : 15) + '"/></div>' +
+          '<div class="form-group"><label>Periods / Day (Mon-Fri)</label><input type="number" id="cfg-ppd" min="4" max="9" value="' + st.periodsPerDay + '"/></div>' +
+          '<div class="form-group"><label>Period Duration (min)</label><input type="number" id="cfg-dur" min="20" max="90" value="' + st.periodDuration + '"/></div>' +
+          '<div class="form-group"><label>Break / Recess After Period #</label><input type="number" id="cfg-rafter" min="1" max="6" value="' + st.recessAfter + '"/></div>' +
+          '<div class="form-group"><label>Break Duration (min)</label><input type="number" id="cfg-rdur" min="0" max="60" value="' + st.recessDuration + '"/></div>' +
+          '<div class="form-group"><label>Saturday Half-Day?</label><select id="cfg-half"><option value="yes" ' + (st.halfDaySaturday ? 'selected' : '') + '>Yes</option><option value="no" ' + (!st.halfDaySaturday ? 'selected' : '') + '>No</option></select></div>' +
+          '<div class="form-group"><label>Saturday Periods</label><input type="number" id="cfg-satp" min="2" max="6" value="' + st.saturdayPeriods + '"/></div>' +
+          '<div class="form-group"><label>Cloud Sync JSON URL (Optional)</label><input type="text" id="cfg-cloud" placeholder="https://...firebaseio.com/nest.json" value="' + escHtml(st.cloudSyncUrl || '') + '"/></div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+          '<button class="btn btn-navy" onclick="saveSetup()">Save Settings</button>' +
+          '<button class="btn btn-gold" onclick="autoFitPeriodDuration()">Auto-fit Period Duration to School Hours</button>' +
+        '</div></div>' +
+        '<div class="card"><div class="card-header"><div class="card-title">Manage Classes (' + st.classes.length + ')</div></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
+          '<input type="text" id="cfg-new-class" placeholder="New class name (e.g. Class VI)" style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;"/>' +
+          '<button class="btn btn-navy" onclick="addClass()">+ Add Class</button></div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+          st.classes.map(function(c) { return '<span class="class-chip">' + escHtml(c) + ' <button onclick="deleteClass(\'' + escAttr(c) + '\')">&times;</button></span>'; }).join('') +
+        '</div></div>' +
+        '<div class="card"><div class="card-header"><div class="card-title">Live Bell Schedule Preview (Chronological Day)</div>' +
+        '<span class="badge badge-navy">Starts ' + formatMinutes(((Number((st.startTime || '09:00').split(':')[0]) || 9) * 60) + (Number((st.startTime || '09:00').split(':')[1]) || 0)) + ' &bull; Ends ' + endPreview + '</span></div>' +
+        '<div class="table-wrap"><table><thead><tr><th>Slot</th><th>Type</th><th>Duration</th><th>Start - End Time</th></tr></thead><tbody>' +
+        tl.map(function(item) {
+          var rowCls = item.type === 'assembly' ? 'bell-row-assembly' : (item.type === 'break' ? 'bell-row-break' : 'bell-row-period');
+          var badge = item.type === 'assembly'
+            ? '<span class="timeline-pill assembly">Assembly</span>'
+            : (item.type === 'break' ? '<span class="timeline-pill break">Break / Recess</span>' : '<span class="badge badge-navy">Teaching Period</span>');
+          return '<tr class="' + rowCls + '"><td><strong>' + item.label + '</strong></td><td>' + badge + '</td><td>' + item.duration + ' min</td><td><strong>' + item.start + ' - ' + item.end + '</strong></td></tr>';
+        }).join('') +
+        '</tbody></table></div></div>';
+    }
+
+    function saveSetup() {
+      state.settings.schoolName = document.getElementById('cfg-name').value.trim() || state.settings.schoolName;
+      state.settings.tagline = document.getElementById('cfg-tag').value.trim();
+      state.settings.address = document.getElementById('cfg-addr').value.trim();
+      state.settings.phone = document.getElementById('cfg-phone').value.trim();
+      var startEl = document.getElementById('cfg-start');
+      var endEl = document.getElementById('cfg-end');
+      var hasAsmEl = document.getElementById('cfg-has-asm');
+      var asmDurEl = document.getElementById('cfg-asm-dur');
+      var durEl = document.getElementById('cfg-dur');
+      var cloudEl = document.getElementById('cfg-cloud');
+      if (startEl && startEl.value) state.settings.startTime = startEl.value;
+      if (endEl && endEl.value) state.settings.endTime = endEl.value;
+      if (hasAsmEl) state.settings.hasAssembly = (hasAsmEl.value === 'yes');
+      if (asmDurEl) state.settings.assemblyDuration = Math.max(0, Number(asmDurEl.value) || 0);
+      if (durEl) state.settings.periodDuration = Number(durEl.value) || 30;
+      if (cloudEl) state.settings.cloudSyncUrl = cloudEl.value.trim();
+      state.settings.periodsPerDay = Number(document.getElementById('cfg-ppd').value) || 6;
+      state.settings.recessAfter = Number(document.getElementById('cfg-rafter').value) || 3;
+      state.settings.recessDuration = Math.max(0, Number(document.getElementById('cfg-rdur').value) || 0);
+      state.settings.halfDaySaturday = document.getElementById('cfg-half').value === 'yes';
+      state.settings.saturdayPeriods = Number(document.getElementById('cfg-satp').value) || 4;
+      safeSave(); updateHeader(); showToast('Settings & bell schedule saved.'); render();
+    }
+<!-- ... existing code ... -->
